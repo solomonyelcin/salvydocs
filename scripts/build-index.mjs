@@ -5,7 +5,10 @@ import fs from "node:fs";
 const cfg = fs.readFileSync("config.js", "utf8");
 const pick = (k) => (cfg.match(new RegExp(k + '\\s*:\\s*"([^"]+)"')) || [])[1];
 const KEY = process.env.DRIVE_API_KEY || pick("API_KEY");
-const ROOT = process.env.ROOT_FOLDER_ID || pick("ROOT_FOLDER_ID");
+// One or more source folders: SOURCES: [{ id: "...", name: "..." }, ...] in config.js (else ROOT_FOLDER_ID).
+const srcBlock = (cfg.match(/SOURCES\s*:\s*\[([\s\S]*?)\]/) || [])[1] || "";
+const ROOTS = process.env.ROOT_FOLDER_ID ? process.env.ROOT_FOLDER_ID.split(",") : [...srcBlock.matchAll(/id\s*:\s*"([^"]+)"/g)].map((m) => m[1]);
+if (!ROOTS.length && pick("ROOT_FOLDER_ID")) ROOTS.push(pick("ROOT_FOLDER_ID"));
 const SITE = (process.env.SITE_URL || "https://solomonyelcin.github.io/salvydocs/").replace(/\/?$/, "/");
 const MODEL = "Xenova/clip-vit-base-patch32";
 const API = process.env.DRIVE_API_BASE || "https://www.googleapis.com/drive/v3";
@@ -26,7 +29,7 @@ const api = async (path, params) => {
 };
 
 async function listPhotos() {
-  const photos = [], library = [], seen = new Set(), queue = [ROOT];
+  const photos = [], library = [], seen = new Set(), queue = [...ROOTS];
   while (queue.length) {
     const id = queue.shift(); if (seen.has(id)) continue; seen.add(id);
     let token;

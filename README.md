@@ -91,3 +91,7 @@ Then choose *Group by, My groups*. Faces are never scanned, so people groups are
 - Glossy transitions (Glide, Fade, Zoom, Flip) with a light shine sweep, for photos, videos and documents. Transform/opacity only, shorter on phones, off with "reduce motion".
 - Rotate (R), favourites (H, saved in the browser), copy photo, viewer options (transition, shine, slideshow speed, slow zoom), keyboard shortcuts (?).
 - On touch screens the photo follows your finger as you swipe: it softly blurs and shrinks while the next photo slides in from the side. Release past a quarter of the screen (or flick) to switch, otherwise it springs back. Swipe down to close.
+
+## Several Drive folders
+
+List them in `SOURCES` in `config.js` (each `{ id, name }`). They may belong to different Google accounts as long as each is shared as "Anyone with the link: Viewer". With more than one, the home page shows each as an album; search, grouping, smart search and the nightly index cover all of them. With a single source you can keep using `ROOT_FOLDER_ID`.

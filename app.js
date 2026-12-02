@@ -1,7 +1,12 @@
 (() => {
   "use strict";
   const CFG = window.GALLERY_CONFIG || {};
-  const ROOT = { id: CFG.ROOT_FOLDER_ID, name: CFG.ROOT_NAME || "Gallery" };
+  // One Drive folder, or several (possibly from different Google accounts). With several, the home page is a
+  // virtual album that lists them, and everything else (search, groups, links) works across all of them.
+  const SOURCES = (Array.isArray(CFG.SOURCES) && CFG.SOURCES.length ? CFG.SOURCES : [{ id: CFG.ROOT_FOLDER_ID, name: CFG.ROOT_NAME }]).filter((x) => x && x.id);
+  const MULTI = SOURCES.length > 1;
+  const ROOT = MULTI ? { id: "all", name: CFG.ROOT_NAME || "Gallery" } : { id: SOURCES[0].id, name: CFG.ROOT_NAME || SOURCES[0].name || "Gallery" };
+  const SRC_IDS = SOURCES.map((x) => x.id);
   const API = "https://www.googleapis.com/drive/v3";
   const FOLDER = "application/vnd.google-apps.folder";
   const FILE_FIELDS = "id,name,mimeType,thumbnailLink,modifiedTime,size,webViewLink,parents,imageMediaMetadata(width,height,time,rotation,location(latitude,longitude)),videoMediaMetadata(width,height,durationMillis)";
@@ -152,11 +157,16 @@
   }
 
   const known = new Map([[ROOT.id, { id: ROOT.id, name: ROOT.name, parent: null }]]);
+  if (MULTI) for (const x of SOURCES) known.set(x.id, { id: x.id, name: x.name || "Drive", parent: ROOT.id, source: true });
   const folderCache = new Map();
 
   async function fetchFolder(id, gen, onProgress) {
     const c = folderCache.get(id);
     if (c) { onProgress(c, true); return c; }
+    if (MULTI && id === ROOT.id) { // the virtual home: one album per Drive
+      const items = SOURCES.map((x) => prep({ id: x.id, name: x.name || "Drive", mimeType: FOLDER, modifiedTime: new Date().toISOString(), parents: [ROOT.id] }));
+      folderCache.set(id, items); onProgress(items, true); return items;
+    }
     const items = []; let token = "";
     do {
       const data = await gget("/files", { q: `'${id}' in parents and trashed=false`, pageSize: 300, fields: LIST_FIELDS, pageToken: token });
@@ -192,7 +202,7 @@
     if (S.index) return Promise.resolve(S.index);
     if (S.indexing) return S.indexing;
     S.indexing = (async () => {
-      const all = []; const names = new Map([[ROOT.id, ROOT.name]]); const queue = [ROOT.id];
+      const all = []; const names = new Map([[ROOT.id, ROOT.name], ...SOURCES.map((x) => [x.id, x.name || "Drive"])]); const queue = [...SRC_IDS];
       // Prefer the list the nightly build saved: instant, and no calls to Google. Fall back to listing the albums live.
       try {
         const r = await fetch("library.json", { cache: "no-cache" });
@@ -565,7 +575,7 @@
   function albumEl(f) {
     const a = el("div", "album"); a.dataset.id = f.id; a.tabIndex = 0; a.setAttribute("role", "button");
     a.setAttribute("aria-label", "Open album " + f.name);
-    a.innerHTML = `<div class="cover"><span class="ph">${ic("folder")}</span></div><div class="cap"><strong>${esc(f.name)}</strong><small>${esc(fmtDate(f._t))}</small></div>`;
+    a.innerHTML = `<div class="cover"><span class="ph">${ic("folder")}</span></div><div class="cap"><strong>${esc(f.name)}</strong><small>${known.get(f.id)?.source ? "Google Drive" : esc(fmtDate(f._t))}</small></div>`;
     if (coverIO) coverIO.observe(a); else loadCover(a);
     return a;
   }
